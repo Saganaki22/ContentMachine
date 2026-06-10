@@ -12,18 +12,20 @@ router.get('/', (req, res) => {
     replicate: !!(keys.replicate && keys.replicate.trim()),
     gemini: !!(keys.gemini && keys.gemini.trim()),
     elevenlabs: !!(keys.elevenlabs && keys.elevenlabs.trim()),
+    sixtydb: !!(keys.sixtydb && keys.sixtydb.trim()),
   });
 });
 
 router.post('/', (req, res) => {
-  const { falKey, replicateKey, geminiKey, elevenlabsKey } = req.body;
+  const { falKey, replicateKey, geminiKey, elevenlabsKey, sixtydbKey } = req.body;
   const keys = req.app.get('apiKeys');
   const saveKeysToEnv = req.app.get('saveKeysToEnv');
-  
+
   if (falKey !== undefined) keys.fal = falKey.trim();
   if (replicateKey !== undefined) keys.replicate = replicateKey.trim();
   if (geminiKey !== undefined) keys.gemini = geminiKey.trim();
   if (elevenlabsKey !== undefined) keys.elevenlabs = elevenlabsKey.trim();
+  if (sixtydbKey !== undefined) keys.sixtydb = sixtydbKey.trim();
   
   saveKeysToEnv();
   res.json({ success: true });
@@ -67,7 +69,34 @@ router.post('/validate', async (req, res) => {
         await client.voices.getAll();
         return res.json({ valid: true });
       }
-      
+
+      case 'sixtydb': {
+        // 60db has no /voices listing surface yet, so we ping the smallest
+        // billable surface (a 1-char synthesis) to confirm the bearer is
+        // accepted. This costs ~$0 per request given the tiny payload.
+        const apiBase = (process.env.SIXTYDB_API_BASE || 'https://api.60db.ai').replace(/\/$/, '');
+        const response = await fetch(`${apiBase}/tts-synthesize`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${key.trim()}`,
+          },
+          body: JSON.stringify({
+            text: '.',
+            voice_id: 'fbb75ed2-975a-40c7-9e06-38e30524a9a1',
+            output_format: 'mp3',
+          }),
+        });
+        if (response.status === 401 || response.status === 403) {
+          return res.json({ valid: false, error: 'Invalid API key' });
+        }
+        if (!response.ok) {
+          const body = await response.text().catch(() => '');
+          return res.json({ valid: false, error: `60db ${response.status}: ${body.slice(0, 200)}` });
+        }
+        return res.json({ valid: true });
+      }
+
       default:
         return res.json({ valid: false, error: 'Unknown provider' });
     }

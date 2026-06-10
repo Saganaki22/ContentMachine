@@ -154,7 +154,23 @@ The visual style is fully customisable: expand **Advanced — Customize System P
 | Provider | Capability |
 |---|---|
 | **ElevenLabs** | Scene-by-scene narration voiceover + SFX generation |
+| **60db** | Cloud TTS peer of ElevenLabs (this fork — `/api/sixtydb/voices` + `/tts` + `/tts/scene`; no SFX surface) |
 | **Local TTS** | Bring your own (QWEN TTS, Kokoro, etc.) — zero cost |
+
+#### 60db provider (alongside ElevenLabs)
+
+This fork adds `backend/routes/sixtydb.js` as a parallel route module. It mirrors the ElevenLabs route shape so the frontend can swap providers per request by changing endpoint URLs only:
+
+| ElevenLabs | 60db equivalent |
+|---|---|
+| `GET /api/elevenlabs/voices` | `GET /api/sixtydb/voices` |
+| `POST /api/elevenlabs/tts` | `POST /api/sixtydb/tts` |
+| `POST /api/elevenlabs/tts/scene` | `POST /api/sixtydb/tts/scene` |
+| `POST /api/elevenlabs/sfx` | _no equivalent — 60db has no SFX endpoint_ |
+
+Both providers return `data:audio/mp3;base64,…` URLs so `AudioGeneration.jsx`'s `<audio>` tags work unchanged. The bracketed-cue convention (`[whisper]`, `[pause 3s]`) is honored identically by `/tts/scene` on both providers.
+
+Set `SIXTYDB_API_KEY` (env or via the in-app Settings panel) to enable. Reference: [docs.60db.ai](https://docs.60db.ai).
 
 ---
 
